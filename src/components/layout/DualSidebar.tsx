@@ -205,6 +205,7 @@ export const DualSidebar: React.FC = () => {
     fleet,
   } = useERP();
 
+  const isRTL = language === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   // Map of folder collapse state (default: all expanded for quick access)
   const [collapsedFolders, setCollapsedFolders] = useState<{ [key: string]: boolean }>({});
@@ -411,13 +412,20 @@ export const DualSidebar: React.FC = () => {
         className={`fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-40 lg:hidden transition-opacity duration-300 ${
           isMobileSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
-        aria-label="إغلاق القائمة"
+        aria-label={isRTL ? 'إغلاق القائمة' : 'Close menu'}
       />
 
-      {/* Dual Sidebar: Fixed slide-over drawer on < lg, static flex on lg+ */}
+      {/* Dual Sidebar: Fixed slide-over drawer on < lg (right in RTL, left in LTR), static flex on lg+ */}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex h-full max-w-[100vw] select-none shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:max-w-none lg:shadow-none lg:translate-x-0 border-l border-slate-800 ${
-          isMobileSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+        dir={isRTL ? 'rtl' : 'ltr'}
+        className={`fixed inset-y-0 z-50 flex h-full max-w-[100vw] select-none shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:max-w-none lg:shadow-none lg:translate-x-0 border-slate-800 ${
+          isRTL ? 'right-0 border-l' : 'left-0 border-r'
+        } ${
+          isMobileSidebarOpen
+            ? 'translate-x-0'
+            : isRTL
+            ? 'translate-x-full'
+            : '-translate-x-full'
         }`}
       >
         {/* Dark Narrow Modules Rail (RTL rightmost) - System Folder Icons that expand leftward on hover */}
@@ -435,8 +443,12 @@ export const DualSidebar: React.FC = () => {
               className="mt-1"
             />
 
-          {/* Module Icons List - System Folder backdrops with leftward expansion and zoom on hover */}
-          <div className="flex flex-col items-center gap-2 w-[calc(100%+32px)] -mr-0 -ml-8 pl-8 pr-1.5 overflow-y-auto overflow-x-visible max-h-[calc(100vh-230px)] scrollbar-none py-1">
+          {/* Module Icons List - System Folder backdrops expanding inward on hover */}
+          <div
+            className={`flex flex-col items-center gap-2 w-[calc(100%+32px)] overflow-y-auto overflow-x-visible max-h-[calc(100vh-230px)] scrollbar-none py-1 ${
+              isRTL ? '-mr-0 -ml-8 pl-8 pr-1.5' : '-ml-0 -mr-8 pr-8 pl-1.5'
+            }`}
+          >
             {INITIAL_MODULES.map((mod) => {
               const isActive = activeModuleId === mod.id;
               const pendingCount = pendingCounts[mod.id] || 0;
@@ -447,7 +459,12 @@ export const DualSidebar: React.FC = () => {
                   : moduleName;
 
               return (
-                <div key={mod.id} className="relative flex items-center justify-end w-12 h-10">
+                <div
+                  key={mod.id}
+                  className={`relative flex items-center w-12 h-10 ${
+                    isRTL ? 'justify-end' : 'justify-start'
+                  }`}
+                >
                   <button
                     onClick={() => {
                       setActiveModuleId(mod.id);
@@ -470,10 +487,11 @@ export const DualSidebar: React.FC = () => {
                     }}
                     title={tooltipText}
                     aria-label={tooltipText}
-                    className={`relative flex items-center justify-center transition-all duration-300 ease-out origin-right group
+                    className={`relative flex items-center justify-center transition-all duration-300 ease-out group
                       w-11 h-10 rounded-lg cursor-pointer
-                      hover:w-[62px] hover:h-[44px] hover:-translate-x-3.5 hover:scale-120 hover:z-50
+                      hover:w-[62px] hover:h-[44px] hover:scale-120 hover:z-50
                       hover:shadow-[0_12px_28px_-4px_rgba(0,0,0,0.7),0_0_18px_rgba(245,158,11,0.35)]
+                      ${isRTL ? 'origin-right hover:-translate-x-3.5' : 'origin-left hover:translate-x-3.5'}
                       ${isActive ? 'z-20' : 'z-10'}
                     `}
                   >
@@ -488,17 +506,21 @@ export const DualSidebar: React.FC = () => {
                     {/* Pending items / alerts count badge: Only shown if pendingCount > 0 */}
                     {pendingCount > 0 && (
                       <span
-                        className="absolute -top-1.5 -left-1.5 z-20 min-w-[19px] h-[19px] px-1 text-[10px] font-black rounded-full flex items-center justify-center shadow-lg ring-2 ring-slate-900 bg-rose-600 text-white animate-pulse"
+                        className={`absolute -top-1.5 z-20 min-w-[19px] h-[19px] px-1 text-[10px] font-black rounded-full flex items-center justify-center shadow-lg ring-2 ring-slate-900 bg-rose-600 text-white animate-pulse ${
+                          isRTL ? '-left-1.5' : '-right-1.5'
+                        }`}
                         title={`${pendingCount} ${language === 'ar' ? 'معلقات وتنبيهات بحاجة لمتابعة' : 'pending items needing attention'}`}
                       >
                         {pendingCount > 99 ? '99+' : pendingCount}
                       </span>
                     )}
 
-                    {/* Active indicator bar on right edge */}
+                    {/* Active indicator bar on outer rail edge */}
                     {isActive && (
                       <div
-                        className="absolute -right-1 top-2 bottom-2 w-1 rounded-l-full shadow-md z-20"
+                        className={`absolute top-2 bottom-2 w-1 shadow-md z-20 ${
+                          isRTL ? '-right-1 rounded-l-full' : '-left-1 rounded-r-full'
+                        }`}
                         style={{ backgroundColor: 'var(--accent-metallic)' }}
                       />
                     )}
@@ -509,14 +531,16 @@ export const DualSidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Rail Utilities: C-Style, Translation, Language - Icon only, expanding smoothly to the left */}
+        {/* Bottom Rail Utilities: C-Style, Translation, Language */}
         <div className="flex flex-col items-center gap-2 w-full px-2 border-t border-white/10 pt-2.5 overflow-visible">
           {/* C-Style Theme Customizer */}
           <button
             onClick={() => setIsThemeModalOpen(true)}
             title="تخصيص ثيم وألوان النظام (C-Style Customizer)"
             aria-label="تخصيص ثيم وألوان النظام"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-amber-300 hover:text-amber-200 hover:bg-white/10 transition-all duration-300 origin-right group active:scale-95 hover:-translate-x-2 hover:scale-115 hover:shadow-lg hover:z-40"
+            className={`w-10 h-10 rounded-xl flex items-center justify-center text-amber-300 hover:text-amber-200 hover:bg-white/10 transition-all duration-300 group active:scale-95 hover:scale-115 hover:shadow-lg hover:z-40 ${
+              isRTL ? 'origin-right hover:-translate-x-2' : 'origin-left hover:translate-x-2'
+            }`}
           >
             <Palette className="w-5 h-5 text-amber-400 group-hover:rotate-12 transition-transform stroke-[2]" />
           </button>
@@ -526,7 +550,9 @@ export const DualSidebar: React.FC = () => {
             onClick={() => setIsTranslationModalOpen(true)}
             title="الترجمة الفورية من الواجهة (In-Context Translation)"
             aria-label="الترجمة الفورية"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-sky-300 hover:text-white hover:bg-white/10 transition-all duration-300 origin-right group active:scale-95 hover:-translate-x-2 hover:scale-115 hover:shadow-lg hover:z-40"
+            className={`w-10 h-10 rounded-xl flex items-center justify-center text-sky-300 hover:text-white hover:bg-white/10 transition-all duration-300 group active:scale-95 hover:scale-115 hover:shadow-lg hover:z-40 ${
+              isRTL ? 'origin-right hover:-translate-x-2' : 'origin-left hover:translate-x-2'
+            }`}
           >
             <Languages className="w-5 h-5 text-sky-400 group-hover:scale-110 transition-transform stroke-[2]" />
           </button>
@@ -536,10 +562,12 @@ export const DualSidebar: React.FC = () => {
             onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
             title={language === 'ar' ? 'Switch to English' : 'التحويل للغة العربية'}
             aria-label={language === 'ar' ? 'Switch to English' : 'التحويل للغة العربية'}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-200 hover:text-white hover:bg-white/10 transition-all duration-300 origin-right border border-white/15 active:scale-95 group hover:-translate-x-2 hover:scale-115 hover:shadow-lg hover:z-40"
+            className={`w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-200 hover:text-white hover:bg-white/10 transition-all duration-300 border border-white/15 active:scale-95 group hover:scale-115 hover:shadow-lg hover:z-40 ${
+              isRTL ? 'origin-right hover:-translate-x-2' : 'origin-left hover:translate-x-2'
+            }`}
           >
             <div className="flex items-center gap-0.5 font-mono">
-              <Globe className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400 transition-colors mr-0.5" />
+              <Globe className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400 transition-colors" />
               <span>{language === 'ar' ? 'EN' : 'ع'}</span>
             </div>
           </button>
@@ -547,7 +575,11 @@ export const DualSidebar: React.FC = () => {
       </div>
 
       {/* Modern Claude Code / IDE Style Explorer Sidebar */}
-      <div className="w-64 sm:w-72 max-w-[calc(100vw-4.5rem)] bg-slate-900 border-r border-slate-800 flex flex-col justify-between text-slate-300 shadow-xl font-sans shrink-0">
+      <div
+        className={`w-64 sm:w-72 max-w-[calc(100vw-4.5rem)] bg-slate-900 border-slate-800 flex flex-col justify-between text-slate-300 shadow-xl font-sans shrink-0 ${
+          isRTL ? 'border-r' : 'border-l'
+        }`}
+      >
         {/* Top: Header with Equipment Backdrop and Brand Info */}
         <div className="relative p-3 border-b border-slate-800/90 bg-slate-950/70 overflow-hidden">
           {/* Equipment Photo Texture Behind the Sidebar Title */}
@@ -562,10 +594,10 @@ export const DualSidebar: React.FC = () => {
 
           {/* Brand Row without the duplicate small logo */}
           <div className="relative z-1 flex items-center justify-between gap-2 mb-2">
-            <div className="min-w-0 text-right">
+            <div className={`min-w-0 ${isRTL ? 'text-right' : 'text-left'}`}>
               <div className="flex items-center gap-1.5">
                 <h1 className="text-sm font-black text-white tracking-tight truncate">
-                  مصر للأوناش
+                  {isRTL ? 'مصر للأوناش' : 'Egypt Cranes'}
                 </h1>
                 <span className="text-[9px] font-mono font-extrabold px-1.5 py-0.2 rounded bg-red-950/80 text-red-400 border border-red-800/50 shrink-0">
                   ERP v16
@@ -654,18 +686,26 @@ export const DualSidebar: React.FC = () => {
 
           {/* Search Box Styled as Modern Terminal / IDE Filter */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-slate-500" />
+            <Search
+              className={`w-3.5 h-3.5 absolute top-2.5 text-slate-500 ${
+                isRTL ? 'right-2.5' : 'left-2.5'
+              }`}
+            />
             <input
               type="text"
               placeholder={t('Search explorer items...', 'تصفية الملفات والقوائم...', 'Filter tree...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs bg-slate-900/90 text-slate-200 border border-slate-800 rounded-lg pr-8 pl-7 py-1.5 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 transition-all placeholder:text-slate-500 font-sans"
+              className={`w-full text-xs bg-slate-900/90 text-slate-200 border border-slate-800 rounded-lg py-1.5 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 transition-all placeholder:text-slate-500 font-sans ${
+                isRTL ? 'pr-8 pl-7' : 'pl-8 pr-7'
+              }`}
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute left-2.5 top-2.5 text-slate-500 hover:text-slate-300"
+                className={`absolute top-2.5 text-slate-500 hover:text-slate-300 ${
+                  isRTL ? 'left-2.5' : 'right-2.5'
+                }`}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -717,9 +757,13 @@ export const DualSidebar: React.FC = () => {
                       else if (sc.linkTo === 'backup') handleSelectView('backup');
                       else handleSelectView('invoices');
                     }}
-                    className={`w-full text-right text-xs py-1.5 px-2 rounded-md flex items-center justify-between transition-colors group ${
+                    className={`w-full text-xs py-1.5 px-2 rounded-md flex items-center justify-between transition-colors group ${
+                      isRTL ? 'text-right' : 'text-left'
+                    } ${
                       isShortcutActive
-                        ? 'bg-amber-500/15 text-amber-300 font-semibold border-r-2 border-amber-400'
+                        ? isRTL
+                          ? 'bg-amber-500/15 text-amber-300 font-semibold border-r-2 border-amber-400'
+                          : 'bg-amber-500/15 text-amber-300 font-semibold border-l-2 border-amber-400'
                         : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
                     }`}
                   >
@@ -736,7 +780,7 @@ export const DualSidebar: React.FC = () => {
                       </span>
                     ) : (
                       <span className="text-[9px] font-mono text-slate-500 group-hover:text-slate-300 transition-colors">
-                        →
+                        {isRTL ? '←' : '→'}
                       </span>
                     )}
                   </button>
@@ -752,7 +796,9 @@ export const DualSidebar: React.FC = () => {
                 <Folder className="w-3 h-3 text-sky-400" />
                 <span>MODULE DIRECTORIES</span>
               </span>
-              <span className="text-[9px] font-mono text-slate-500">RTL Tree</span>
+              <span className="text-[9px] font-mono text-slate-500">
+                {isRTL ? 'RTL Tree' : 'LTR Tree'}
+              </span>
             </div>
 
             {INITIAL_FOLDERS.map((folder) => {
@@ -784,26 +830,34 @@ export const DualSidebar: React.FC = () => {
                       ) : (
                         <FolderOpen className="w-4 h-4 text-amber-400 shrink-0" />
                       )}
-                      <span className="truncate text-right font-medium">
+                      <span className={`truncate font-medium ${isRTL ? 'text-right' : 'text-left'}`}>
                         {language === 'ar' ? folder.titleAr : folder.titleEn}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 mr-1">
+                    <div className={`flex items-center gap-1.5 shrink-0 ${isRTL ? 'mr-1' : 'ml-1'}`}>
                       <span className="text-[10px] font-mono text-slate-500">
                         {filteredItems.length}
                       </span>
                       {isCollapsed ? (
-                        <ChevronLeft className="w-3.5 h-3.5 text-slate-500" />
+                        isRTL ? (
+                          <ChevronLeft className="w-3.5 h-3.5 text-slate-500" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                        )
                       ) : (
                         <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                       )}
                     </div>
                   </button>
 
-                  {/* Folder Items (Tree Children with RTL guide line on right) */}
+                  {/* Folder Items (Tree Children with RTL/LTR guide line) */}
                   {!isCollapsed && (
-                    <div className="py-1 pr-3 pl-1 space-y-0.5 border-r border-slate-800 mr-3 my-1">
+                    <div
+                      className={`py-1 space-y-0.5 border-slate-800 my-1 ${
+                        isRTL ? 'pr-3 pl-1 border-r mr-3' : 'pl-3 pr-1 border-l ml-3'
+                      }`}
+                    >
                       {filteredItems.map((item) => {
                         const isItemActive = activeView === item.route;
                         const badgeInfo = getFileBadge(item.route, item.type);
@@ -817,7 +871,9 @@ export const DualSidebar: React.FC = () => {
                                 if (item.route === 'new-jv') setActiveJournalEntry(null);
                               });
                             }}
-                            className={`w-full text-right text-xs py-1 px-2 rounded flex items-center justify-between transition-all group ${
+                            className={`w-full text-xs py-1 px-2 rounded flex items-center justify-between transition-all group ${
+                              isRTL ? 'text-right' : 'text-left'
+                            } ${
                               isItemActive
                                 ? 'bg-amber-400/15 text-amber-300 font-semibold shadow-xs'
                                 : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
@@ -854,17 +910,17 @@ export const DualSidebar: React.FC = () => {
             <div
               className="flex items-center gap-2 cursor-pointer hover:opacity-85 transition-opacity min-w-0"
               onClick={() => handleSelectView('users')}
-              title="إدارة بيانات المستخدمين والصلاحيات"
+              title={isRTL ? 'إدارة بيانات المستخدمين والصلاحيات' : 'Manage Users & Permissions'}
             >
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-black text-white text-xs shadow-inner shrink-0 border border-white/20"
                 style={{ backgroundColor: 'var(--primary-color)' }}
               >
-                {currentUser.nameAr.charAt(0)}
+                {(isRTL ? currentUser.nameAr : currentUser.nameEn || currentUser.nameAr).charAt(0)}
               </div>
-              <div className="text-right min-w-0">
+              <div className={`min-w-0 ${isRTL ? 'text-right' : 'text-left'}`}>
                 <span className="text-xs font-bold text-slate-200 block leading-tight truncate">
-                  {currentUser.nameAr}
+                  {isRTL ? currentUser.nameAr : currentUser.nameEn || currentUser.nameAr}
                 </span>
                 <span className="text-[10px] text-amber-400/90 font-mono block leading-tight truncate max-w-[130px]">
                   {currentUser.roleAr}

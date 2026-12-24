@@ -4,6 +4,7 @@ import {
   Calendar,
   Layers,
   ChevronLeft,
+  ChevronRight,
   Truck,
   Activity,
   FileSignature,
@@ -26,6 +27,7 @@ export const TopHeader: React.FC = () => {
     activeView,
     setActiveView,
     language,
+    setLanguage,
     setIsThemeModalOpen,
     setIsTranslationModalOpen,
     setIsMobileSidebarOpen,
@@ -37,6 +39,7 @@ export const TopHeader: React.FC = () => {
     t,
   } = useERP();
 
+  const isRTL = language === 'ar';
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const pendingApprovalsCount = journalEntries.filter((j) => j.status === 'بانتظار الاعتماد').length;
@@ -139,7 +142,12 @@ export const TopHeader: React.FC = () => {
         <nav className="flex items-center gap-1 sm:gap-1.5 text-xs font-medium text-slate-500 overflow-x-auto no-scrollbar max-w-[150px] sm:max-w-none py-1 shrink-0">
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={idx}>
-              {idx > 0 && <ChevronLeft className="w-3.5 h-3.5 text-slate-400 rotate-180 shrink-0" />}
+              {idx > 0 &&
+                (isRTL ? (
+                  <ChevronLeft className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                ))}
               <button
                 onClick={crumb.action}
                 className={`transition-colors truncate max-w-[120px] sm:max-w-none ${
@@ -156,11 +164,15 @@ export const TopHeader: React.FC = () => {
 
         {/* Global Search Bar */}
         <div className="relative hidden xl:block w-64 2xl:w-72">
-          <Search className="w-4 h-4 absolute right-3 top-2.5 text-slate-400" />
+          <Search
+            className={`w-4 h-4 absolute top-2.5 text-slate-400 ${isRTL ? 'right-3' : 'left-3'}`}
+          />
           <input
             type="text"
             placeholder={t('Search crane, contract, voucher (Ctrl + G)...', 'بحث في أسطول الأوناش، العقود، القيود (Ctrl + G)...', 'Search...')}
-            className="w-full text-xs bg-slate-100/90 border border-slate-200/90 rounded-lg pr-9 pl-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-red-600 focus:bg-white transition-all text-slate-700 placeholder:text-slate-400"
+            className={`w-full text-xs bg-slate-100/90 border border-slate-200/90 rounded-lg py-1.5 focus:outline-none focus:ring-1 focus:ring-red-600 focus:bg-white transition-all text-slate-700 placeholder:text-slate-400 ${
+              isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'
+            }`}
           />
         </div>
       </div>
@@ -223,14 +235,24 @@ export const TopHeader: React.FC = () => {
           <span className="hidden md:inline">الثيم</span>
         </button>
 
+        {/* Quick Language Switcher Button (AR / EN) */}
+        <button
+          onClick={() => setLanguage(isRTL ? 'en' : 'ar')}
+          className="flex items-center gap-1.5 text-xs font-bold p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors text-slate-700 shadow-2xs shrink-0 cursor-pointer"
+          title={isRTL ? 'التبديل إلى الإنجليزية (سايد بار يسار)' : 'Switch to Arabic (Right Sidebar)'}
+        >
+          <Globe className="w-3.5 h-3.5 text-indigo-600" />
+          <span className="font-mono">{isRTL ? 'EN' : 'عربي'}</span>
+        </button>
+
         {/* Quick In-Context Translation Button */}
         <button
           onClick={() => setIsTranslationModalOpen(true)}
           className="flex items-center gap-1.5 text-xs font-semibold p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors text-slate-700 shadow-2xs shrink-0"
-          title="الترجمة الفورية من الواجهة"
+          title={isRTL ? 'الترجمة الفورية من الواجهة' : 'In-Context Live Translation'}
         >
           <Languages className="w-3.5 h-3.5 text-sky-600" />
-          <span className="hidden md:inline">ترجمة</span>
+          <span className="hidden md:inline">{isRTL ? 'ترجمة' : 'Translate'}</span>
         </button>
 
         {/* User Persona Switcher Dropdown */}
@@ -238,19 +260,25 @@ export const TopHeader: React.FC = () => {
           <button
             onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
             className="flex items-center gap-2 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 transition-all text-slate-800 shadow-2xs"
-            title="تبديل حساب المستخدم لتجربة الاعتماد (Maker vs Checker)"
+            title={isRTL ? 'تبديل حساب المستخدم لتجربة الاعتماد (Maker vs Checker)' : 'Switch User Account (Maker vs Checker)'}
           >
             <div className="w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center text-[10px] font-black">
-              {currentUser.nameAr.charAt(0)}
+              {(isRTL ? currentUser.nameAr : currentUser.nameEn).charAt(0)}
             </div>
-            <span className="hidden md:inline">{currentUser.nameAr.split(' ')[0]}</span>
+            <span className="hidden md:inline">
+              {(isRTL ? currentUser.nameAr : currentUser.nameEn).split(' ')[0]}
+            </span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
           </button>
 
           {isUserMenuOpen && (
-            <div className="absolute left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 text-right animate-in fade-in zoom-in-95">
+            <div
+              className={`absolute mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95 ${
+                isRTL ? 'left-0 text-right' : 'right-0 text-left'
+              }`}
+            >
               <div className="px-3 py-1.5 border-b border-slate-100 text-[11px] text-slate-400 font-bold">
-                تبديل المستخدم (اختبار دورة الاعتماد):
+                {isRTL ? 'تبديل المستخدم (اختبار دورة الاعتماد):' : 'Switch User (Approval Workflow Test):'}
               </div>
               {users.map((u) => (
                 <button
@@ -259,19 +287,21 @@ export const TopHeader: React.FC = () => {
                     setCurrentUser(u);
                     setIsUserMenuOpen(false);
                   }}
-                  className={`w-full text-right px-3 py-2 text-xs flex flex-col hover:bg-slate-50 transition-colors ${
+                  className={`w-full px-3 py-2 text-xs flex flex-col hover:bg-slate-50 transition-colors ${
+                    isRTL ? 'text-right' : 'text-left'
+                  } ${
                     currentUser.id === u.id ? 'bg-red-50 text-red-900 font-bold' : 'text-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold">{u.nameAr}</span>
+                    <span className="font-bold">{isRTL ? u.nameAr : u.nameEn}</span>
                     {u.canApproveFinance ? (
                       <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-bold">
-                        معتمد (Checker)
+                        {isRTL ? 'معتمد (Checker)' : 'Checker'}
                       </span>
                     ) : (
                       <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded">
-                        منفذ (Maker)
+                        {isRTL ? 'منفذ (Maker)' : 'Maker'}
                       </span>
                     )}
                   </div>

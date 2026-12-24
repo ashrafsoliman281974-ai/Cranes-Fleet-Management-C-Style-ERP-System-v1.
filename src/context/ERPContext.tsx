@@ -352,8 +352,17 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Navigation
   const [activeModuleId, setActiveModuleId] = useState<string>('fleet');
   const [activeView, setActiveView] = useState<string>('workspace');
-  const [language, setLanguageState] = useState<'ar' | 'en'>('ar');
+  const [language, setLanguageState] = useState<'ar' | 'en'>(() => {
+    const saved = localStorage.getItem('cstyle_language');
+    return saved === 'en' ? 'en' : 'ar';
+  });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    localStorage.setItem('cstyle_language', language);
+  }, [language]);
 
   // Website Leads & Rental Requests
   const [leadBookings, setLeadBookings] = useState<LeadBookingRequest[]>(() => {
@@ -1132,7 +1141,8 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLanguageState(lang);
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    showToast(lang === 'ar' ? 'تم تحويل الواجهة إلى العربية' : 'Language switched to English');
+    localStorage.setItem('cstyle_language', lang);
+    showToast(lang === 'ar' ? 'تم تحويل الواجهة إلى العربية' : 'Language switched to English (LTR Sidebar)');
   };
 
   const setThemeConfig = (newTheme: ThemeConfig) => {

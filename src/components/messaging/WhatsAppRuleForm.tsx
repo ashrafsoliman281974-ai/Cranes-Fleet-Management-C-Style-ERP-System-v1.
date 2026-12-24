@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   ArrowLeftRight,
   MessageSquare,
+  AlertCircle,
 } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import {
@@ -25,6 +26,7 @@ import {
   RuleTriggerFrequency,
   WhatsAppTemplate,
 } from '../../types/erp';
+import { useWhatsAppRuleValidation } from '../../hooks/useWhatsAppRuleValidation';
 
 interface WhatsAppRuleFormProps {
   initialRule?: UnifiedMessageRule | null;
@@ -169,9 +171,16 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
   onSave,
   onCancel,
 }) => {
-  const { maintenanceEvents } = useERP();
+  const { maintenanceEvents, showToast } = useERP();
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const tomorrowISO = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }, []);
 
   const [ruleNameAr, setRuleNameAr] = useState(
     initialRule?.ruleNameAr ||
@@ -190,15 +199,15 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
     initialRule?.templateId || 'tmpl-maintenance-service-due'
   );
 
+  const initialFreq: RuleTriggerFrequency = initialRule?.frequency || 'X days before';
+
   // Frequency & Schedule (Next Execution)
-  const [frequency, setFrequency] = useState<RuleTriggerFrequency>(
-    initialRule?.frequency || 'X days before'
-  );
+  const [frequency, setFrequency] = useState<RuleTriggerFrequency>(initialFreq);
   const [daysBeforeTrigger, setDaysBeforeTrigger] = useState<number>(
     initialRule?.daysBeforeTrigger ?? 3
   );
   const [nextExecution, setNextExecution] = useState<string>(
-    initialRule?.nextExecution || todayISO
+    initialFreq === 'X days before' ? initialRule?.nextExecution || tomorrowISO : ''
   );
   const [nextExecutionTime, setNextExecutionTime] = useState<string>(
     initialRule?.nextExecutionTime || '08:00'
@@ -234,6 +243,39 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
   const [previewEventId, setPreviewEventId] = useState<string>(
     maintenanceEvents[0]?.id || ''
   );
+
+  // Form Validation Hook: Next Execution allowed/required ONLY when frequency === 'X days before' & no past scheduling
+  const {
+    errors: validationErrors,
+    isValid: isFormValid,
+    hasAttemptedSubmit,
+    todayISO,
+    markTouched,
+    validateBeforeSubmit,
+    getFieldError,
+  } = useWhatsAppRuleValidation({
+    ruleNameAr,
+    frequency,
+    daysBeforeTrigger,
+    nextExecution,
+    nextExecutionTime,
+    includeDirectServiceLink,
+    serviceLinkBaseUrl,
+  });
+
+  const handleFrequencyChange = (newFreq: RuleTriggerFrequency) => {
+    setFrequency(newFreq);
+    if (newFreq === 'X days before') {
+      if (!nextExecution || nextExecution < todayISO) {
+        setNextExecution(tomorrowISO);
+      }
+    } else {
+      // Clear Next Execution date when 'Immediately' or 'Daily' is selected
+      setNextExecution('');
+    }
+    markTouched('nextExecution');
+    markTouched('nextExecutionTime');
+  };
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === templateId) || templates[0],
@@ -378,6 +420,13 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent, runTestNow = false) => {
     e.preventDefault();
+
+    const { valid } = validateBeforeSubmit();
+    if (!valid) {
+      showToast('تعذر الحفظ: يرجى تصحيح أخطاء التحقق من الجدولة والتاريخ أولاً.');
+      return;
+    }
+
     const triggerMeta =
       TRIGGER_OPTIONS.find((t) => t.key === triggerKey) || TRIGGER_OPTIONS[0];
 
@@ -404,8 +453,8 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
       templateId,
       frequency,
       daysBeforeTrigger: frequency === 'X days before' ? daysBeforeTrigger : undefined,
-      nextExecution,
-      nextExecutionTime,
+      nextExecution: frequency === 'X days before' ? nextExecution : undefined,
+      nextExecutionTime: frequency === 'X days before' ? nextExecutionTime : undefined,
       includeDirectServiceLink,
       serviceLinkBaseUrl,
       variableMappings,
@@ -465,9 +514,20 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
               required
               value={ruleNameAr}
               onChange={(e) => setRuleNameAr(e.target.value)}
+              onBlur={() => markTouched('ruleNameAr')}
               placeholder="مثال: تنبيه مسؤول الصيانة باقتراب موعد خدمة دورية للونش..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+              className={`w-full px-3.5 py-2.5 rounded-xl border font-bold text-slate-900 focus:outline-none ${
+                getFieldError('ruleNameAr')
+                  ? 'border-red-500 bg-red-50/40 focus:border-red-600'
+                  : 'border-slate-300 focus:border-emerald-600'
+              }`}
             />
+            {getFieldError('ruleNameAr') && (
+              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{getFieldError('ruleNameAr')}</span>
+              </p>
+            )}
           </div>
 
           {/* Document Type: MaintenanceLog */}
@@ -586,7 +646,7 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
               </label>
               <select
                 value={frequency}
-                onChange={(e) => setFrequency(e.target.value as RuleTriggerFrequency)}
+                onChange={(e) => handleFrequencyChange(e.target.value as RuleTriggerFrequency)}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 bg-white focus:outline-none focus:border-emerald-600"
               >
                 <option value="Immediately">Immediately — فوراً عند تحقق المحفز</option>
@@ -604,7 +664,10 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
                 <div className="flex items-center gap-2">
                   <select
                     value={daysBeforeTrigger}
-                    onChange={(e) => setDaysBeforeTrigger(Number(e.target.value))}
+                    onChange={(e) => {
+                      setDaysBeforeTrigger(Number(e.target.value));
+                      markTouched('daysBeforeTrigger');
+                    }}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 bg-white focus:outline-none focus:border-emerald-600"
                   >
                     <option value={1}>قبل موعد الخدمة بـ 1 يوم (تنبيه عاجل)</option>
@@ -625,22 +688,52 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
                   </span>
                 </div>
               )}
+              {getFieldError('daysBeforeTrigger') && (
+                <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{getFieldError('daysBeforeTrigger')}</span>
+                </p>
+              )}
             </div>
 
-            {/* Next Execution Date Picker */}
+            {/* Next Execution Date Picker (Allowed & Required ONLY when 'X days before') */}
             <div>
               <label className="block font-black text-slate-700 mb-1.5">
                 تاريخ التنفيذ القادم (Next Execution Date)
+                {frequency === 'X days before' && <span className="text-red-600 mr-1">*</span>}
               </label>
               <input
                 type="date"
-                value={nextExecution}
-                onChange={(e) => setNextExecution(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 bg-white focus:outline-none focus:border-emerald-600"
+                min={todayISO}
+                disabled={frequency !== 'X days before'}
+                value={frequency === 'X days before' ? nextExecution : ''}
+                onChange={(e) => {
+                  setNextExecution(e.target.value);
+                  markTouched('nextExecution');
+                }}
+                onBlur={() => markTouched('nextExecution')}
+                className={`w-full px-3 py-2 rounded-xl border font-mono font-bold focus:outline-none ${
+                  frequency !== 'X days before'
+                    ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                    : getFieldError('nextExecution')
+                    ? 'bg-red-50/50 border-red-500 text-red-900 focus:border-red-600'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-emerald-600'
+                }`}
               />
-              <span className="text-[10px] text-emerald-700 font-bold mt-1 block">
-                التاريخ الهجري: {formatApproxHijri(nextExecution)}
-              </span>
+              {frequency !== 'X days before' ? (
+                <span className="text-[10px] text-slate-500 font-bold mt-1 block">
+                  غير مطلوب لهذا النمط — يُفعل فقط عند اختيار &quot;X days before&quot;
+                </span>
+              ) : getFieldError('nextExecution') ? (
+                <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{getFieldError('nextExecution')}</span>
+                </p>
+              ) : (
+                <span className="text-[10px] text-emerald-700 font-bold mt-1 block">
+                  التاريخ الهجري: {formatApproxHijri(nextExecution)}
+                </span>
+              )}
             </div>
 
             {/* Next Execution Time */}
@@ -650,13 +743,31 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
               </label>
               <input
                 type="time"
-                value={nextExecutionTime}
-                onChange={(e) => setNextExecutionTime(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 bg-white focus:outline-none focus:border-emerald-600"
+                disabled={frequency !== 'X days before'}
+                value={frequency === 'X days before' ? nextExecutionTime : ''}
+                onChange={(e) => {
+                  setNextExecutionTime(e.target.value);
+                  markTouched('nextExecutionTime');
+                }}
+                onBlur={() => markTouched('nextExecutionTime')}
+                className={`w-full px-3 py-2 rounded-xl border font-mono font-bold focus:outline-none ${
+                  frequency !== 'X days before'
+                    ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                    : getFieldError('nextExecutionTime')
+                    ? 'bg-red-50/50 border-red-500 text-red-900 focus:border-red-600'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-emerald-600'
+                }`}
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
-                بتوقيت القاهرة (يلتزم بساعات الهدوء 22:00 - 08:00)
-              </span>
+              {getFieldError('nextExecutionTime') ? (
+                <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{getFieldError('nextExecutionTime')}</span>
+                </p>
+              ) : (
+                <span className="text-[10px] text-slate-500 mt-1 block">
+                  بتوقيت القاهرة (يلتزم بساعات الهدوء 22:00 - 08:00)
+                </span>
+              )}
             </div>
           </div>
 
@@ -897,15 +1008,42 @@ export const WhatsAppRuleForm: React.FC<WhatsAppRuleFormProps> = ({
                 سيتم فحص مستندات <strong>{relatedDocType}</strong> وإشعار{' '}
                 <strong>{targetRecipientType}</strong>{' '}
                 {frequency === 'Immediately'
-                  ? 'فوراً عند تحقق الحدث'
+                  ? 'فوراً عند تحقق الحدث (بدون تاريخ تنفيذ مجدول مسبقاً).'
                   : frequency === 'Daily'
-                  ? 'يومياً بشكل مجدول'
-                  : `قبل موعد الخدمة بـ ${daysBeforeTrigger} أيام`}{' '}
-                (التنفيذ القادم: <span className="font-mono font-bold">{nextExecution} {nextExecutionTime}</span>).
+                  ? 'يومياً بشكل مجدول (فحص دوري تلقائي).'
+                  : (
+                    <>
+                      قبل موعد الخدمة بـ {daysBeforeTrigger} أيام{' '}
+                      {nextExecution && (
+                        <>
+                          (التنفيذ القادم:{' '}
+                          <span className="font-mono font-bold">
+                            {nextExecution} {nextExecutionTime}
+                          </span>
+                          ).
+                        </>
+                      )}
+                    </>
+                  )}
               </p>
             </div>
           </div>
         </div>
+
+        {/* Validation Summary Banner */}
+        {(hasAttemptedSubmit || Object.keys(validationErrors).length > 0) && !isFormValid && (
+          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs space-y-1">
+            <div className="font-black flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>تنبيهات التحقق من صحة الجدولة (Validation Hook):</span>
+            </div>
+            <ul className="list-disc list-inside space-y-0.5 text-[11px] font-bold mr-2">
+              {Object.values(validationErrors).map((err, i) => (
+                <li key={i}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Footer Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200">

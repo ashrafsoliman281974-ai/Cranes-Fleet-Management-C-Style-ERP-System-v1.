@@ -52,7 +52,10 @@ const MainLayout: React.FC = () => {
     activeJournalEntry,
     activeContract,
     toastMessage,
+    language,
   } = useERP();
+
+  const isRTL = language === 'ar';
 
   if (activeView === 'login-preview') {
     return <LoginPage />;
@@ -63,8 +66,11 @@ const MainLayout: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen w-full bg-slate-100 overflow-hidden text-slate-800">
-      {/* Dual Sidebar (Rightmost in RTL) */}
+    <div
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className="flex h-screen w-full bg-slate-100 overflow-hidden text-slate-800"
+    >
+      {/* Dual Sidebar (Rightmost in RTL / Leftmost in LTR) */}
       <DualSidebar />
 
       {/* Main Viewport */}
@@ -133,7 +139,11 @@ const MainLayout: React.FC = () => {
 
       {/* Global Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+        <div
+          className={`fixed bottom-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150 ${
+            isRTL ? 'left-5' : 'right-5'
+          }`}
+        >
           <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span>{toastMessage}</span>
         </div>
